@@ -83,10 +83,11 @@ export async function createTeam(input: unknown) {
   }
 
   if (memberIds !== undefined) {
-    const existingMembers = await Promise.all(
-      memberIds.map((memberId) => User.exists({ _id: memberId })),
-    );
-    if (existingMembers.some((member) => !member)) {
+    const uniqueIds = [...new Set(memberIds)];
+    const existingMemberCount = await User.countDocuments({
+      _id: { $in: uniqueIds },
+    });
+    if (existingMemberCount !== uniqueIds.length) {
       throw Object.assign(new Error('A team member was not found'), { status: 400 });
     }
   }

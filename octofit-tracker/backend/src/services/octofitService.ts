@@ -31,11 +31,14 @@ export async function createActivity(input: unknown) {
   }
 
   const [user, team] = await Promise.all([
-    User.exists({ _id: userId }),
+    User.findById(userId).lean(),
     Team.exists({ _id: teamId }),
   ]);
   if (!user || !team) {
     throw Object.assign(new Error('Activity user or team was not found'), { status: 400 });
+  }
+  if (!user.team || user.team.toString() !== teamId) {
+    throw Object.assign(new Error('Activity team does not match the user team'), { status: 400 });
   }
 
   return Activity.create({
@@ -62,6 +65,7 @@ export async function createTeam(input: unknown) {
     mascot?: unknown;
     members?: unknown;
   };
+  const memberIds = members as string[] | undefined;
   if (
     typeof name !== 'string'
     || name.trim().length === 0
@@ -78,7 +82,16 @@ export async function createTeam(input: unknown) {
     throw Object.assign(new Error('Invalid team input'), { status: 400 });
   }
 
-  return Team.create({ name, mascot, members });
+  if (memberIds !== undefined) {
+    const existingMembers = await Promise.all(
+      memberIds.map((memberId) => User.exists({ _id: memberId })),
+    );
+    if (existingMembers.some((member) => !member)) {
+      throw Object.assign(new Error('A team member was not found'), { status: 400 });
+    }
+  }
+
+  return Team.create({ name, mascot, members: memberIds });
 }
 
 export async function getLeaderboard() {
@@ -121,7 +134,7 @@ export async function suggestWorkouts(userEmail: string) {
     return [];
   }
 
-  const reason = recentActivity
+  const reason = activityFocus && recentActivity
     ? `Matches your recent ${recentActivity.type} activity`
     : `Matches your ${focus} fitness goal`;
   return [{ ...workout, reason }];

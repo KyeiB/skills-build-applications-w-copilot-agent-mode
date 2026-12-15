@@ -30,13 +30,13 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 Record your plan here before editing code.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+- Presentation tier decision: React components in frontend/src only display data and handle UI states (loading, empty, error, success). They call the API through the shared client.ts using relative /api paths. No business rules or direct database access in the frontend.
+- Logic tier decision: Express routes in backend/src/routes stay thin; validation, status codes and business rules live in services/octofitService.ts. Invalid input returns a deliberate 4xx, never a 500.
+- Data tier decision: Mongoose models in backend/src/models define required fields, references and validation. seed.ts loads representative data and is safe to run more than once (idempotent).
+- Activity tracking approach: POST /api/activities validates userId and teamId are well-formed and exist (400/404 otherwise), then stores user, team, type, minutes, computed points and occurredAt. GET lists activities.
+- Team management approach: POST /api/teams requires a name (400 if missing) and keeps name, mascot and members. GET lists teams.
+- Leaderboard approach: Sum activity points per team, sort highest first, and return teamName, totalPoints and a 1-based rank.
+- Workout suggestions approach: Look up the user by email (404 if not found), then base the first suggestion's focus on the user's goal or recent activity, with a reason explaining why.
 
 ## Test plan
 
@@ -47,3 +47,4 @@ Record the commands you run and what each failure means.
 - Frontend command: `npm test --prefix octofit-tracker/frontend`
 - Backend build command: `npm run build --prefix octofit-tracker/backend`
 - Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+- Baseline (before implementation): backend 8 failed / 1 passed (data + API contract suites); frontend 15 failed / 15. Failures mark the intentionally incomplete models, API services and UI routes.
